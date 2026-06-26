@@ -51,4 +51,51 @@ Speed v = Length.FromKilometers(100) / Duration.FromHours(2);  // 50 km/h
 // 比較・整形もそのまま
 if (altitude < Simulation.BurnUpAltitude)
     Console.WriteLine($""危険: {altitude.ToUnit(LengthUnit.Kilometer)}"");";
+
+    // ─────────────────────────────────────────────
+    //  長さスケール変換デモ用
+    // ─────────────────────────────────────────────
+
+    // 選んだ単位から1つの Length を作る
+    public const string LengthCreate =
+@"// 入力された数値と単位から、単位付きの Length を1つ作る
+// (mm, cm, m, km, インチ, フィート, マイル, 光年 … 何でも可)
+double value = 333;
+LengthUnit unit = LengthUnit.Meter;
+
+Length length = Length.From(value, unit);
+
+// 元が何だったかに関係なく、Length は同じ『量』を表す。
+// 内部表現は1つ。あとはどの単位で取り出すかだけの問題。";
+
+    // 1つの Length をあらゆる単位へ
+    public const string LengthConvert =
+@"// 1つの Length は、好きな単位のプロパティで読み出せる。
+// 換算係数を自分で書く必要はない(UnitsNet が保証)。
+Length length = Length.FromMeters(333);   // 東京タワー
+
+double mm  = length.Millimeters;   // 333000
+double km  = length.Kilometers;    // 0.333
+double ft  = length.Feet;          // 1092.5
+double mi  = length.Miles;         // 0.207
+double ly  = length.LightYears;    // 3.52e-14
+
+// 任意の単位で整形表示
+string s = length.ToUnit(LengthUnit.Foot).ToString(""N1"");";
+
+    // 量どうしの比較・演算
+    public const string LengthCompare =
+@"// 長さ同士は型安全に比較・演算できる。
+Length tower = Length.FromMeters(333);        // 東京タワー
+Length fuji  = Length.FromKilometers(3.776);  // 富士山
+
+// 単位が違っても自動でそろえて比較
+bool taller = fuji > tower;        // true
+
+// 『富士山は東京タワー何個ぶん?』も割り算で
+double ratio = fuji / tower;       // 11.3 個ぶん
+
+// 足し算・スケール倍もそのまま
+Length total = tower + fuji;       // 4,109 m
+Length tenTowers = tower * 10;     // 3,330 m";
 }
