@@ -135,7 +135,7 @@
                         <Border x:Name="SlotA" Grid.Column="0" Height="118" CornerRadius="12"
                                 Background="#22183A6B" BorderBrush="#5557A0FF" BorderThickness="1.4">
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="SlotAGlyph" Text="📏" FontSize="30" TextAlignment="Center"/>
+                                <TextBlock x:Name="SlotAGlyph" Text="📏" FontSize="30" Foreground="White" TextAlignment="Center"/>
                                 <TextBlock x:Name="SlotAName" Text="Length" Foreground="White"
                                            FontSize="16" FontWeight="Bold" TextAlignment="Center" Margin="0,2,0,0"/>
                                 <TextBlock x:Name="SlotASample" Text="100 km" Foreground="#FF8FB6FF"
@@ -156,7 +156,7 @@
                         <Border x:Name="SlotB" Grid.Column="2" Height="118" CornerRadius="12"
                                 Background="#22183A6B" BorderBrush="#5557A0FF" BorderThickness="1.4">
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="SlotBGlyph" Text="⏱" FontSize="30" TextAlignment="Center"/>
+                                <TextBlock x:Name="SlotBGlyph" Text="⏱" FontSize="30" Foreground="White" TextAlignment="Center"/>
                                 <TextBlock x:Name="SlotBName" Text="Duration" Foreground="White"
                                            FontSize="16" FontWeight="Bold" TextAlignment="Center" Margin="0,2,0,0"/>
                                 <TextBlock x:Name="SlotBSample" Text="2 h" Foreground="#FF8FB6FF"
@@ -175,7 +175,7 @@
                                 <ScaleTransform x:Name="ResultScale" ScaleX="1" ScaleY="1"/>
                             </Border.RenderTransform>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="ResGlyph" Text="🚗" FontSize="30" TextAlignment="Center"/>
+                                <TextBlock x:Name="ResGlyph" Text="🚗" FontSize="30" Foreground="White" TextAlignment="Center"/>
                                 <TextBlock x:Name="ResName" Text="Speed" Foreground="White"
                                            FontSize="17" FontWeight="Bold" TextAlignment="Center" Margin="0,2,0,0"/>
                                 <TextBlock x:Name="ResValue" Text="50 km/h" Foreground="#FF9DEFE2"

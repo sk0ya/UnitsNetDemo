@@ -45,6 +45,7 @@ public partial class DimensionalLabView : UserControl
             {
                 Text = op.Glyph,
                 FontSize = 22,
+                Foreground = Brushes.White,
                 TextAlignment = TextAlignment.Center
             });
             panel.Children.Add(new TextBlock
