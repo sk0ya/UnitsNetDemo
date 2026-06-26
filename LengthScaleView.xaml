@@ -96,15 +96,39 @@
                         <UniformGrid x:Name="ConvGrid" Columns="2"/>
                     </ScrollViewer>
 
-                    <!-- スケール定規 -->
+                    <!-- スケール定規（3D シーン） -->
                     <StackPanel x:Name="ScalePanel" Grid.Row="1" Visibility="Collapsed"
                                 VerticalAlignment="Center">
-                        <TextBlock Text="ラベルをクリックでその大きさへジャンプ"
+                        <TextBlock Text="アイコンをクリックでその大きさへジャンプ（奥へ行くほど大きいスケール）"
                                    Foreground="#FF8FA6CC" FontSize="12.5" Margin="2,0,0,10"/>
-                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
-                            <Canvas x:Name="RulerCanvas" Width="660" Height="150"/>
-                        </Viewbox>
-                        <Border Margin="2,8,2,0" CornerRadius="9" Padding="14,10"
+                        <Border CornerRadius="12" ClipToBounds="True" BorderThickness="1"
+                                BorderBrush="#33597DFF">
+                            <Border.Background>
+                                <!-- 地平線グロー（奥の消失点あたりがほのかに光る） -->
+                                <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42"
+                                                     RadiusX="0.85" RadiusY="0.7">
+                                    <GradientStop Color="#FF0B2138" Offset="0"/>
+                                    <GradientStop Color="#FF06101F" Offset="0.5"/>
+                                    <GradientStop Color="#FF02030A" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Viewport3D x:Name="Scene3D" Height="340"
+                                            MouseLeftButtonDown="Scene3D_MouseLeftButtonDown"/>
+                                <!-- シネマティック・ビネット（四隅を落として奥行きを締める） -->
+                                <Rectangle IsHitTestVisible="False">
+                                    <Rectangle.Fill>
+                                        <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5"
+                                                             RadiusX="0.75" RadiusY="0.75">
+                                            <GradientStop Color="#00000000" Offset="0.55"/>
+                                            <GradientStop Color="#66000000" Offset="0.85"/>
+                                            <GradientStop Color="#CC000308" Offset="1"/>
+                                        </RadialGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                            </Grid>
+                        </Border>
+                        <Border Margin="2,10,2,0" CornerRadius="9" Padding="14,10"
                                 Background="#2235E0C8" BorderBrush="#3335E0C8" BorderThickness="1">
                             <TextBlock x:Name="CompareText" TextWrapping="Wrap" Foreground="#FFCDEDE6"
                                        FontSize="13.5"
