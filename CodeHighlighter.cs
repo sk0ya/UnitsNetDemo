@@ -30,7 +30,8 @@ public static class CodeHighlighter
     static readonly HashSet<string> Types = new()
     {
         "Impulse", "Force", "Length", "Mass", "Duration", "Speed",
-        "Console", "Simulation", "LengthUnit"
+        "Console", "Simulation", "LengthUnit",
+        "Acceleration", "Area", "Volume", "Power", "Energy", "Density", "Pressure"
     };
 
     static Brush New(string hex)

@@ -17,8 +17,8 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded) return;
 
-        bool mars = sender == NavMars;
-        MarsView.Visibility = mars ? Visibility.Visible : Visibility.Collapsed;
-        LengthView.Visibility = mars ? Visibility.Collapsed : Visibility.Visible;
+        MarsView.Visibility   = sender == NavMars   ? Visibility.Visible : Visibility.Collapsed;
+        LengthView.Visibility = sender == NavLength ? Visibility.Visible : Visibility.Collapsed;
+        LabView.Visibility    = sender == NavLab    ? Visibility.Visible : Visibility.Collapsed;
     }
 }

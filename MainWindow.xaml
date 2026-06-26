@@ -23,6 +23,9 @@
                 <RadioButton x:Name="NavLength" Style="{StaticResource NavTab}"
                              Content="📏  長さスケール変換デモ"
                              Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavLab" Style="{StaticResource NavTab}"
+                             Content="⚗️  次元アルゲブラ・ラボ"
+                             Checked="Nav_Checked"/>
             </StackPanel>
             <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center"
                        Foreground="#FF66789E" FontSize="12.5"
@@ -33,6 +36,7 @@
         <Grid Grid.Row="1">
             <local:MarsThrusterView x:Name="MarsView"/>
             <local:LengthScaleView x:Name="LengthView" Visibility="Collapsed"/>
+            <local:DimensionalLabView x:Name="LabView" Visibility="Collapsed"/>
         </Grid>
     </Grid>
 </Window>
