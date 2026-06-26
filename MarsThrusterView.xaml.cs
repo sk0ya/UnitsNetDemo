@@ -35,6 +35,7 @@ public partial class MarsThrusterView : UserControl
     Polyline? _buggyTrail, _safeTrail;
     FrameworkElement? _buggyProbe, _safeProbe;
     List<Point> _buggyPath = new(), _safePath = new();
+    readonly List<Point> _safeTrailPts = new();   // 正常機が実際に通った点(周回のラップをまたいでも連続する尾)
     int _buggyIndex, _safeIndex;
     int _buggyExplodeIndex;
     int _safeApproachCount, _safeOrbitCount;
@@ -241,6 +242,7 @@ public partial class MarsThrusterView : UserControl
         _exploded = false;
         _buggyIndex = 0;
         _safeIndex = 0;
+        _safeTrailPts.Clear();
 
         // 既存の動的要素を消す
         foreach (var el in SpaceCanvas.Children.OfType<FrameworkElement>()
@@ -322,9 +324,14 @@ public partial class MarsThrusterView : UserControl
             next = _safeApproachCount + ((next - _safeApproachCount) % _safeOrbitCount);
         _safeIndex = (int)next;
         PlaceProbe(_safeProbe!, _safePath[_safeIndex]);
-        // 周回に入ったら彗星のような尾だけ残す
-        int trailStart = _safeIndex > _safeApproachCount + 200 ? _safeIndex - 200 : 0;
-        ExtendTrail(_safeTrail!, _safePath, trailStart, _safeIndex, 240);
+
+        // 彗星のような尾: 実際に通過した点を順に貯め、直近 240 点だけ残す。
+        // 絶対インデックスではなく通過順で持つので、周回のラップをまたいでも尾が連続する。
+        const int TrailLen = 240;
+        _safeTrailPts.Add(_safePath[_safeIndex]);
+        if (_safeTrailPts.Count > TrailLen)
+            _safeTrailPts.RemoveRange(0, _safeTrailPts.Count - TrailLen);
+        _safeTrail!.Points = new PointCollection(_safeTrailPts);
     }
 
     void ExtendTrail(Polyline trail, List<Point> path, int from, int to, int max)
