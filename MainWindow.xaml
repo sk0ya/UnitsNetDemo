@@ -26,6 +26,9 @@
                 <RadioButton x:Name="NavLab" Style="{StaticResource NavTab}"
                              Content="⚗️  次元アルゲブラ・ラボ"
                              Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavToolbox" Style="{StaticResource NavTab}"
+                             Content="🧰  テキスト &amp; 実行時ツール"
+                             Checked="Nav_Checked"/>
             </StackPanel>
             <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center"
                        Foreground="#FF66789E" FontSize="12.5"
@@ -37,6 +40,7 @@
             <local:MarsThrusterView x:Name="MarsView"/>
             <local:LengthScaleView x:Name="LengthView" Visibility="Collapsed"/>
             <local:DimensionalLabView x:Name="LabView" Visibility="Collapsed"/>
+            <local:ToolboxView x:Name="ToolboxView" Visibility="Collapsed"/>
         </Grid>
     </Grid>
 </Window>

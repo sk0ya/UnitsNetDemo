@@ -24,14 +24,16 @@ public static class CodeHighlighter
     {
         "using", "double", "var", "if", "else", "return", "true", "false",
         "new", "public", "static", "class", "void", "const", "namespace",
-        "bool", "int", "string", "this", "record"
+        "bool", "int", "string", "this", "record", "out", "foreach", "in"
     };
 
     static readonly HashSet<string> Types = new()
     {
         "Impulse", "Force", "Length", "Mass", "Duration", "Speed",
         "Console", "Simulation", "LengthUnit",
-        "Acceleration", "Area", "Volume", "Power", "Energy", "Density", "Pressure"
+        "Acceleration", "Area", "Volume", "Power", "Energy", "Density", "Pressure",
+        "Temperature", "UnitConverter", "Quantity", "CultureInfo",
+        "UnitAbbreviationsCache"
     };
 
     static Brush New(string hex)
