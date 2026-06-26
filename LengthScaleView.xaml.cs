@@ -437,6 +437,17 @@ public partial class LengthScaleView : UserControl
     }
 
     // ============================================================
+    //  左パネルのタブ（同時変換 / 対数スケール）
+    // ============================================================
+    void LeftTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        bool showScale = sender == LeftTabScale;
+        ConvPanel.Visibility = showScale ? Visibility.Collapsed : Visibility.Visible;
+        ScalePanel.Visibility = showScale ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ============================================================
     //  コードタブ
     // ============================================================
     void Tab_Checked(object sender, RoutedEventArgs e)

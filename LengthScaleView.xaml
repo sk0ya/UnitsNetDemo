@@ -73,33 +73,34 @@
                 <ColumnDefinition Width="1*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- 左: 変換結果 + スケール定規 -->
-            <Grid Grid.Column="0" Margin="0,0,9,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+            <!-- 左: 変換結果 / スケール定規 をタブで切り替え -->
+            <Border Grid.Column="0" Margin="0,0,9,0" Style="{StaticResource PanelBorder}" Padding="16,14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-                <!-- 変換結果カード -->
-                <Border Grid.Row="0" Style="{StaticResource PanelBorder}" Padding="16,14">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="すべての単位へ同時変換" Foreground="White"
-                                   FontSize="16" FontWeight="Bold" Margin="2,0,0,12"/>
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <UniformGrid x:Name="ConvGrid" Columns="2"/>
-                        </ScrollViewer>
-                    </Grid>
-                </Border>
+                    <!-- タブ -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+                        <RadioButton x:Name="LeftTabConvert" Style="{StaticResource TabToggle}"
+                                     Content="すべての単位へ同時変換" IsChecked="True"
+                                     Checked="LeftTab_Checked"/>
+                        <RadioButton x:Name="LeftTabScale" Style="{StaticResource TabToggle}"
+                                     Content="対数スケール上の現在地"
+                                     Checked="LeftTab_Checked"/>
+                    </StackPanel>
 
-                <!-- スケール定規 -->
-                <Border Grid.Row="1" Style="{StaticResource PanelBorder}" Padding="16,14" Margin="0,12,0,0">
-                    <StackPanel>
-                        <TextBlock Text="対数スケール上の現在地（ラベルをクリックでジャンプ）"
-                                   Foreground="White" FontSize="15" FontWeight="Bold" Margin="2,0,0,8"/>
+                    <!-- 変換結果カード -->
+                    <ScrollViewer x:Name="ConvPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <UniformGrid x:Name="ConvGrid" Columns="2"/>
+                    </ScrollViewer>
+
+                    <!-- スケール定規 -->
+                    <StackPanel x:Name="ScalePanel" Grid.Row="1" Visibility="Collapsed"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="ラベルをクリックでその大きさへジャンプ"
+                                   Foreground="#FF8FA6CC" FontSize="12.5" Margin="2,0,0,10"/>
                         <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
                             <Canvas x:Name="RulerCanvas" Width="660" Height="150"/>
                         </Viewbox>
@@ -110,8 +111,8 @@
                                        Text="身近なものと比べると…"/>
                         </Border>
                     </StackPanel>
-                </Border>
-            </Grid>
+                </Grid>
+            </Border>
 
             <!-- 右: コードパネル -->
             <Border Grid.Column="1" Margin="9,0,0,0" Style="{StaticResource PanelBorder}" Padding="0">
