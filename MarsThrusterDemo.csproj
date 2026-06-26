@@ -12,4 +12,8 @@
     <PackageReference Include="UnitsNet" Version="5.75.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Images\**\*.*" />
+  </ItemGroup>
+
 </Project>

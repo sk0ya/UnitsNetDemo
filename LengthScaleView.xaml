@@ -8,7 +8,6 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- ===== ヘッダー ===== -->
@@ -84,37 +83,94 @@
                     <!-- タブ -->
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
                         <RadioButton x:Name="LeftTabConvert" Style="{StaticResource TabToggle}"
-                                     Content="すべての単位へ同時変換" IsChecked="True"
+                                     Content="すべての単位へ同時変換"
                                      Checked="LeftTab_Checked"/>
                         <RadioButton x:Name="LeftTabScale" Style="{StaticResource TabToggle}"
-                                     Content="対数スケール上の現在地"
+                                     Content="対数スケール上の現在地" IsChecked="True"
                                      Checked="LeftTab_Checked"/>
                     </StackPanel>
 
                     <!-- 変換結果カード -->
-                    <ScrollViewer x:Name="ConvPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="ConvPanel" Grid.Row="1" Visibility="Collapsed"
+                                  VerticalScrollBarVisibility="Auto">
                         <UniformGrid x:Name="ConvGrid" Columns="2"/>
                     </ScrollViewer>
 
-                    <!-- スケール定規（3D シーン） -->
-                    <StackPanel x:Name="ScalePanel" Grid.Row="1" Visibility="Collapsed"
-                                VerticalAlignment="Center">
-                        <TextBlock Text="アイコンをクリックでその大きさへジャンプ（奥へ行くほど大きいスケール）"
-                                   Foreground="#FF8FA6CC" FontSize="12.5" Margin="2,0,0,10"/>
+                    <!-- スケール定規（3D シーン）。ホイールでスケールを掃引できる。 -->
+                    <StackPanel x:Name="ScalePanel" Grid.Row="1"
+                                VerticalAlignment="Center"
+                                MouseWheel="ScalePanel_MouseWheel">
                         <Border CornerRadius="12" ClipToBounds="True" BorderThickness="1"
-                                BorderBrush="#33597DFF">
+                                BorderBrush="#445CF0FF">
                             <Border.Background>
-                                <!-- 地平線グロー（奥の消失点あたりがほのかに光る） -->
-                                <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42"
-                                                     RadiusX="0.85" RadiusY="0.7">
-                                    <GradientStop Color="#FF0B2138" Offset="0"/>
-                                    <GradientStop Color="#FF06101F" Offset="0.5"/>
-                                    <GradientStop Color="#FF02030A" Offset="1"/>
+                                <!-- 放送グラフィック風の深いステージ背景 -->
+                                <RadialGradientBrush GradientOrigin="0.5,0.36" Center="0.5,0.36"
+                                                     RadiusX="0.95" RadiusY="0.78">
+                                    <GradientStop Color="#FF123458" Offset="0"/>
+                                    <GradientStop Color="#FF061426" Offset="0.48"/>
+                                    <GradientStop Color="#FF01040B" Offset="1"/>
                                 </RadialGradientBrush>
                             </Border.Background>
                             <Grid>
                                 <Viewport3D x:Name="Scene3D" Height="340"
                                             MouseLeftButtonDown="Scene3D_MouseLeftButtonDown"/>
+                                <!-- 左上：現在スケールに最も近い実写を大きく出すカード -->
+                                <Border x:Name="FeaturedPanel"
+                                        HorizontalAlignment="Left" VerticalAlignment="Top"
+                                        Width="208" Margin="14,50,0,0" Padding="10"
+                                        CornerRadius="12" Opacity="0.96" IsHitTestVisible="False"
+                                        Background="#E60A1626" BorderBrush="#6635E0C8" BorderThickness="1">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform x:Name="FeaturedPanelShift"/>
+                                    </Border.RenderTransform>
+                                    <StackPanel>
+                                        <Border CornerRadius="8" ClipToBounds="True" Height="150"
+                                                BorderBrush="#3335E0C8" BorderThickness="1">
+                                            <Image x:Name="FeaturedImage" Stretch="UniformToFill"
+                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Border>
+                                        <TextBlock x:Name="FeaturedName" Margin="0,10,0,0"
+                                                   Text="東京タワー" TextAlignment="Center"
+                                                   Foreground="White" FontSize="20" FontWeight="Bold"/>
+                                        <TextBlock x:Name="FeaturedMeters" Margin="0,2,0,0"
+                                                   Text="333 m" TextAlignment="Center"
+                                                   Foreground="#FF6EF7FF" FontFamily="Consolas" FontSize="14"
+                                                   FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Border>
+                                <!-- 番組テロップ風 HUD -->
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                                        Margin="16,14,0,0" CornerRadius="6" Padding="10,5"
+                                        Background="#CC07111F" BorderBrush="#665CF0FF" BorderThickness="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="SCALE SCAN" Foreground="#FF6EF7FF"
+                                                   FontFamily="Consolas" FontSize="12" FontWeight="Bold"/>
+                                        <TextBlock Text="  LOG METER" Foreground="#FF8FA6CC"
+                                                   FontFamily="Consolas" FontSize="12"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        Margin="0,14,16,0" CornerRadius="6" Padding="10,5"
+                                        Background="#CC07111F" BorderBrush="#445CF0FF" BorderThickness="1">
+                                    <TextBlock Text="CLICK TARGETS TO JUMP" Foreground="#FFB9C7E6"
+                                               FontFamily="Consolas" FontSize="11.5" FontWeight="SemiBold"/>
+                                </Border>
+                                <Rectangle Height="42" VerticalAlignment="Top" IsHitTestVisible="False">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#CC02040A" Offset="0"/>
+                                            <GradientStop Color="#0002040A" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <Rectangle Height="52" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#0002040A" Offset="0"/>
+                                            <GradientStop Color="#DD02040A" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
                                 <!-- シネマティック・ビネット（四隅を落として奥行きを締める） -->
                                 <Rectangle IsHitTestVisible="False">
                                     <Rectangle.Fill>
@@ -176,15 +232,5 @@
                 </Grid>
             </Border>
         </Grid>
-
-        <!-- ===== 情報バー ===== -->
-        <Border Grid.Row="3" Style="{StaticResource PanelBorder}" Padding="16,11" Margin="0,14,0,0">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="📐" FontSize="16" VerticalAlignment="Center"/>
-                <TextBlock Margin="10,0,0,0" VerticalAlignment="Center"
-                           Foreground="#FFB9C7E6" FontSize="13.5"
-                           Text="値や単位を変えるか、スライダーでスケールを掃引してみてください。換算係数のハードコードはどこにもありません。"/>
-            </StackPanel>
-        </Border>
     </Grid>
 </UserControl>

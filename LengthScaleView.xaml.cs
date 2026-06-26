@@ -48,19 +48,19 @@ public partial class LengthScaleView : UserControl
         ("光年", "ly", LengthUnit.LightYear),
     };
 
-    // 対数スケール定規に置く身近な基準物（メートル）
-    static readonly (string Emoji, string Name, double Meters)[] References =
+    // 対数スケール定規に置く身近な基準物（実写画像つき・メートル）
+    static readonly (string Image, string Emoji, string Name, double Meters)[] References =
     {
-        ("🐜", "アリ", 0.008),
-        ("✋", "手のひら", 0.18),
-        ("🧍", "人", 1.7),
-        ("🦒", "キリン", 5.5),
-        ("🗼", "東京タワー", 333),
-        ("🗻", "富士山", 3776),
-        ("🏔", "エベレスト", 8849),
-        ("🏃", "マラソン", 42195),
-        ("🌍", "地球の直径", 12_742_000),
-        ("🌙", "月までの距離", 384_400_000),
+        ("ant.jpg",         "🐜", "アリ", 0.008),
+        ("hand.jpg",        "✋", "手のひら", 0.18),
+        ("person.JPG",      "🧍", "人", 1.7),
+        ("giraffe.jpg",     "🦒", "キリン", 5.5),
+        ("tokyo_tower.jpg", "🗼", "東京タワー", 333),
+        ("fuji.jpg",        "🗻", "富士山", 3776),
+        ("everest.jpg",     "🏔", "エベレスト", 8849),
+        ("marathon.jpg",    "🏃", "マラソン", 42195),
+        ("earth.jpg",       "🌍", "地球の直径", 12_742_000),
+        ("moon.jpg",        "🌙", "月までの距離", 384_400_000),
     };
 
     const double LogMin = -3;   // 1 mm
@@ -69,25 +69,22 @@ public partial class LengthScaleView : UserControl
     // 対数スケールを 3D 空間の Z（奥行き）軸へ写す。手前=小さい、奥=大きい。
     const double NearZ = 9;     // log = LogMin（小さい値）→ カメラに近い
     const double FarZ = -13;    // log = LogMax（大きい値）→ 奥へ遠ざかる
-    const double RailHalfX = 0.5;   // 中央を走る発光レールの半幅
+    const double RailHalfX = 0.42;  // 中央を走る発光レールの半幅
     const double RailTopY = 0.12;   // レール天面の高さ（基準物・マーカーはここから立つ）
-    const double FloorHalfX = 6.5;  // 発光グリッド床の半幅
-
-    // 10のべき乗ごとの目盛ラベル（1つおきに表示）
-    static readonly Dictionary<int, string> DecadeLabels = new()
-    {
-        [-3] = "1mm", [-1] = "10cm", [1] = "10m", [3] = "1km",
-        [5] = "100km", [7] = "1万km", [9] = "100万km",
-    };
+    const double FloorHalfX = 7.8;  // レール脇の発光ラインの広がり
+    // Z奥行きをX方向へ振る量。負＝奥（大きい値）を右へ、手前（小さい値）を左へ流す。
+    // → スケール軸が「左下＝小さい / 右上＝大きい」の対角線を描き、掃引で絵が上から左下へ流れる。
+    const double DiagonalSlope = -0.32;
 
     bool _updating;
 
     // 3D シーンの現在地マーカー（Z 方向に平行移動して現在地を表す）
     ModelVisual3D? _markerVisual;
     TranslateTransform3D? _markerTranslate;
+    ModelVisual3D? _worldVisual;
+    TranslateTransform3D? _worldTranslate;
     ModelVisual3D? _valueHolder;
-    ScaleTransform3D? _orbScale;          // オーブの脈動アニメ用
-    LinearGradientBrush? _pillarBrush;    // 光の柱の明滅アニメ用
+    double _featuredMeters = double.NaN;
 
     // クリックでジャンプするため、ヒットした 3D モデル → メートル値 の対応表
     readonly Dictionary<Model3D, double> _hitMap = new();
@@ -171,6 +168,7 @@ public partial class LengthScaleView : UserControl
         MetersReadout.Text = "= " + FormatNumber(length.Meters) + " m";
         BuildCards(length);
         UpdateMarker(length);
+        UpdateFeaturedReference(length);
         CompareText.Text = DescribeComparison(length);
     }
 
@@ -260,56 +258,46 @@ public partial class LengthScaleView : UserControl
     {
         Scene3D.Children.Clear();
         _hitMap.Clear();
+        _worldTranslate = new TranslateTransform3D(0, 0, 0);
+        _worldVisual = new ModelVisual3D
+        {
+            Transform = new Transform3DGroup
+            {
+                Children =
+                {
+                    new MatrixTransform3D(new Matrix3D(
+                        1, 0, 0, 0,
+                        0, 1, 0, 0,
+                        DiagonalSlope, 0, 1, 0,
+                        0, 0, 0, 1)),
+                    _worldTranslate
+                }
+            }
+        };
 
-        // ===== カメラ：手前上方から俯瞰し、奥へ消失するスケールを画面いっぱいに捉える =====
+        // ===== カメラ：レールを正面から見下ろし、絵が対角に流れる様子を捉える =====
         Scene3D.Camera = new PerspectiveCamera
         {
-            Position = new Point3D(0, 7.8, 13.0),
-            LookDirection = new Vector3D(0, -6.6, -15.8),
+            Position = new Point3D(0, 5.4, 13.8),
+            LookDirection = new Vector3D(0, -3.4, -15.2),
             UpDirection = new Vector3D(0, 1, 0),
-            FieldOfView = 60,
+            FieldOfView = 52,
             NearPlaneDistance = 0.05
         };
 
-        // ===== ライト：オーブに陰影と立体感。発光面（床・レール・ビルボード）には影響しない =====
+        // ===== ライト：発光面（レール・ビルボード）には影響しない、控えめな環境光 =====
         var lights = new Model3DGroup();
         lights.Children.Add(new AmbientLight(Col("#FF2A3050")));
         lights.Children.Add(new DirectionalLight(Col("#FFBFD0FF"), new Vector3D(-0.4, -1, -0.55)));
         Scene3D.Children.Add(new ModelVisual3D { Content = lights });
+        Scene3D.Children.Add(_worldVisual);
 
         double zNear = NearZ + 1.5, zFar = FarZ - 1.5;
 
-        BuildGridFloor(zNear, zFar);
         BuildRail(zNear, zFar);
         BuildDecades();
         BuildReferences();
         BuildMarker();
-    }
-
-    // ===== 奥へ収束する発光グリッドの床（シンセウェーブ調・距離フェード付き） =====
-    void BuildGridFloor(double zNear, double zFar)
-    {
-        // 縦線（Z方向に走る）：0.5 間隔で密に。手前で明るく、奥へほのかにフェード。
-        for (double x = -FloorHalfX; x <= FloorHalfX + 0.001; x += 0.5)
-        {
-            bool center = Math.Abs(x) < 0.001;
-            double w = center ? 0.02 : 0.012;
-            var fade = new LinearGradientBrush
-            {
-                StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
-            };
-            fade.GradientStops.Add(new GradientStop(Col(center ? "#B05CF0FF" : "#6042D8FF"), 0));
-            fade.GradientStops.Add(new GradientStop(Col("#1828B8FF"), 1));
-            AddModel(FloorQuad(x - w, x + w, zNear, zFar, 0.004), Glow(fade));
-        }
-
-        // 横線（X方向）：奥行きに応じて1本ずつ距離フェード（10のべき乗ごと＝対数の桁）
-        for (int p = (int)LogMin; p <= (int)LogMax; p++)
-        {
-            double z = ZForLog(p);
-            var br = new SolidColorBrush(Col("#7A55F0FF")) { Opacity = 0.55 + 0.45 * FadeForZ(z) };
-            AddModel(FloorQuad(-FloorHalfX, FloorHalfX, z + 0.014, z - 0.014, 0.005), Glow(br));
-        }
     }
 
     // ===== 中央を走る発光レール（青→ティールのグラデーション） =====
@@ -331,7 +319,9 @@ public partial class LengthScaleView : UserControl
                      Glow(new SolidColorBrush(Col("#AA67F0FF"))));
     }
 
-    // ===== 10 のべき乗ごとの目盛リング + ラベル =====
+    // ===== 対数ルーラー：×10 ごとのメジャー目盛 ＋ 2〜9 のマイナー目盛 =====
+    //  マイナー目盛を対数位置(p+log10 m)に打つと、各桁の中で上側へ詰まって並び、
+    //  「これは対数スケールだ」というひと目で分かる表情が出る。
     void BuildDecades()
     {
         for (int p = (int)LogMin; p <= (int)LogMax; p++)
@@ -339,153 +329,155 @@ public partial class LengthScaleView : UserControl
             double z = ZForLog(p);
             double f = FadeForZ(z);
 
-            // レールを横切る発光目盛
-            AddModel(FloorQuad(-RailHalfX, RailHalfX, z + 0.018, z - 0.018, RailTopY + 0.004),
-                     Glow(new SolidColorBrush(Col("#FFFFFFFF")) { Opacity = 0.5 * f }));
+            // メジャー目盛（×10 の節）：レール幅いっぱいの明るい線
+            AddModel(FloorQuad(-RailHalfX, RailHalfX, z + 0.022, z - 0.022, RailTopY + 0.006),
+                     Glow(new SolidColorBrush(Col("#FFFFFFFF")) { Opacity = 0.7 * f }));
 
-            if (DecadeLabels.TryGetValue(p, out var lbl))
-            {
-                var labelBmp = GlyphImage.Text(lbl, 30, Hex("#FFBcD0F5"), "Yu Gothic UI");
-                AddModel(BillboardMesh(labelBmp, RailHalfX + 0.55, 0.26, z, 0.36),
-                         Glow(new ImageBrush(labelBmp) { Stretch = Stretch.Fill, Opacity = f }));
-            }
+            // マイナー目盛（2,3,…,9）：対数位置に詰めて打つ
+            if (p < (int)LogMax)
+                for (int mm = 2; mm <= 9; mm++)
+                {
+                    double mz = ZForLog(p + Math.Log10(mm));
+                    double mf = FadeForZ(mz);
+                    double half = RailHalfX * (mm == 5 ? 0.62 : 0.42);   // 5 はやや長く
+                    AddModel(FloorQuad(-half, half, mz + 0.008, mz - 0.008, RailTopY + 0.006),
+                             Glow(new SolidColorBrush(Col("#FF8FE9FF")) { Opacity = 0.34 * mf }));
+                }
+
+            // 10ⁿ m ラベル（右側に立てる）
+            var labelBmp = GlyphImage.Text($"10{Sup(p)} m", 30, Hex("#FFCFE6FF"), "Yu Gothic UI");
+            AddModel(BillboardMesh(labelBmp, RailHalfX + 1.7, 0.34, z, 0.36),
+                     Glow(new ImageBrush(labelBmp) { Stretch = Stretch.Fill, Opacity = 0.5 + 0.5 * f }));
         }
     }
 
-    // ===== 基準物：アイコンの大きさを「対数スケール上の大きさ」に比例させる =====
-    //  各桁（10倍）ごとにアイコンが一定ずつ大きくなる＝対数を視覚化。
-    //  アリは小さく、月までの距離は大きく、レール上に立って奥へ伸びていく。
+    // 整数を上付き文字へ（10⁻³, 10⁹ など。対象は -3〜9 の1桁＋符号）
+    static string Sup(int n)
+    {
+        const string digits = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+        string s = n < 0 ? "⁻" : "";
+        foreach (char c in Math.Abs(n).ToString()) s += digits[c - '0'];
+        return s;
+    }
+
+    // ===== 基準物：レール上には実写を置かず、発光ドット＋名前ラベルだけを対角に並べる =====
+    //  掃引すると、現在地は中央で固定されたまま、ラベルが上（奥）から左下（手前）へ流れていく。
+    //  実写は左上のカードにだけ大きく出す。ラベルはクリックでその位置へジャンプ。
     void BuildReferences()
     {
-        const double minSize = 0.42, maxSize = 2.6;   // 最小（mm 級）→ 最大（百万km 級）
-
-        for (int idx = 0; idx < References.Length; idx++)
+        foreach (var (_, _, name, meters) in References)
         {
-            var (emoji, name, meters) = References[idx];
             double z = ZForMeters(meters);
             double f = FadeForZ(z);
 
-            // 対数位置 t（0..1）に比例した大きさ
-            double t = Math.Clamp((Math.Log10(meters) - LogMin) / (LogMax - LogMin), 0, 1);
-            double size = minSize + (maxSize - minSize) * t;
-            double cy = RailTopY + size / 2 + 0.04;   // レール上に立たせる
+            // レール上のスケール位置を示す発光ドット
+            AddModel(FloorQuad(-0.12, 0.12, z + 0.12, z - 0.12, RailTopY + 0.012),
+                     Glow(RadialGlow("#7035E0C8", f)));
 
-            // 足元の放射状グロー（大きさに応じて広がる）
-            double pad = 0.3 + 0.45 * size;
-            AddModel(FloorQuad(-pad, pad, z + pad, z - pad, RailTopY + 0.006),
-                     Glow(RadialGlow("#3367F0FF", f)));
-
-            // 絵文字ビルボード（対数サイズ。ホログラム調シアンで発光。クリックでジャンプ）
-            var emojiBmp = GlyphImage.Text(emoji, 64, Hex("#FFD6F7FF"), "Segoe UI Emoji");
-            var emojiModel = AddModel(BillboardMesh(emojiBmp, 0, cy, z, size),
-                                      Glow(new ImageBrush(emojiBmp) { Stretch = Stretch.Fill, Opacity = f }));
-            _hitMap[emojiModel] = meters;
-
-            // 名前ビルボード（アイコンの真上・サイズは一定でクリック可）
-            var nameBmp = GlyphImage.Text(name, 26, Hex("#FFCFE0FF"), "Yu Gothic UI");
-            double nameY = cy + size / 2 + 0.16;
-            var nameModel = AddModel(BillboardMesh(nameBmp, 0, nameY, z, 0.32),
-                                     Glow(new ImageBrush(nameBmp) { Stretch = Stretch.Fill, Opacity = f }));
-            _hitMap[nameModel] = meters;
+            // 名前＋メートルのラベル（クリックでジャンプ）
+            var capBmp = GlyphImage.Text(
+                $"{name}　{FormatNumber(meters)} m", 22, Hex("#FFEAF8FF"), "Yu Gothic UI",
+                bg: Hex("#DD07111F"), padX: 14, padY: 7, corner: 8);
+            var capModel = AddModel(BillboardMesh(capBmp, 0, RailTopY + 0.36, z, 0.3),
+                     Glow(new ImageBrush(capBmp) { Stretch = Stretch.Fill, Opacity = 0.5 + 0.5 * f }));
+            _hitMap[capModel] = meters;
         }
     }
 
-    // ===== 現在地マーカー（光の柱＋脈動オーブ＋値ピル）を z=0 基準で作り、Z 平行移動で動かす =====
+    // ===== 現在地マーカー：一本の太い光の柱だけで「ここ」を指す。
+    //  脈動・明滅はやめ、ぶれない単純で力強い光に。z=0 基準で作り、世界側を流して相対移動させる。 =====
     void BuildMarker()
     {
         _markerTranslate = new TranslateTransform3D(0, 0, 0);
         _markerVisual = new ModelVisual3D { Transform = _markerTranslate };
 
-        // 足元のグローパッド（マーカー位置を床に焼き付ける）
+        // 現在地を指す床のスリムライン（控えめに。眩しい塊にしない）
         _markerVisual.Children.Add(new ModelVisual3D
         {
             Content = new GeometryModel3D(
-                FloorQuad(-0.7, 0.7, 0.7, -0.7, RailTopY + 0.007),
-                Glow(RadialGlow("#5535E0C8", 1.0)))
+                FloorQuad(-2.4, 2.4, 0.02, -0.02, RailTopY + 0.02),
+                Glow(new SolidColorBrush(Col("#FF35E0C8")) { Opacity = 0.32 }))
         });
 
-        // そびえ立つ光の柱（下=明るい→上=透明、明滅アニメ）
-        _pillarBrush = new LinearGradientBrush
+        // そびえ立つ一本の光の柱（下=ほどよく光る → 上へ消える）。
+        // 直交する2枚で組み、どの角度からも一本の細い光として立たせる。柱は絵の少し後ろに置く。
+        var beamBrush = new LinearGradientBrush
         {
             StartPoint = new Point(0, 1), EndPoint = new Point(0, 0)
         };
-        _pillarBrush.GradientStops.Add(new GradientStop(Col("#CC35E0C8"), 0));
-        _pillarBrush.GradientStops.Add(new GradientStop(Col("#5535E0C8"), 0.35));
-        _pillarBrush.GradientStops.Add(new GradientStop(Col("#0035E0C8"), 1));
-        _markerVisual.Children.Add(new ModelVisual3D
-        {
-            Content = new GeometryModel3D(QuadXY(0, RailTopY, 3.4, 0.28, 0), Glow(_pillarBrush))
-            {
-                BackMaterial = Glow(_pillarBrush)
-            }
-        });
+        beamBrush.GradientStops.Add(new GradientStop(Col("#993FE8D0"), 0));
+        beamBrush.GradientStops.Add(new GradientStop(Col("#6635E0C8"), 0.4));
+        beamBrush.GradientStops.Add(new GradientStop(Col("#0035E0C8"), 1));
 
-        // 脈動する発光オーブ（拡散＋発光で立体感と輝き）
-        var sphereMat = new MaterialGroup();
-        sphereMat.Children.Add(new DiffuseMaterial(Hex("#FF35E0C8")));
-        sphereMat.Children.Add(new EmissiveMaterial(Hex("#8835E0C8")));
-        double orbY = RailTopY + 0.5;
-        _orbScale = new ScaleTransform3D(1, 1, 1, 0, orbY, 0);
-        var sphere = new GeometryModel3D(SphereMesh(0.32), sphereMat) { BackMaterial = sphereMat };
-        _markerVisual.Children.Add(new ModelVisual3D
+        const double beamTop = 3.6, beamHalfW = 0.09, beamZ = -0.35;
+        var beam = new Model3DGroup();
+        beam.Children.Add(new GeometryModel3D(QuadXY(0, RailTopY, beamTop, beamHalfW, beamZ), Glow(beamBrush))
         {
-            Content = sphere,
-            Transform = new Transform3DGroup
-            {
-                Children = { new TranslateTransform3D(0, orbY, 0), _orbScale }
-            }
+            BackMaterial = Glow(beamBrush)
         });
+        beam.Children.Add(new GeometryModel3D(QuadZY(beamZ, RailTopY, beamTop, beamHalfW), Glow(beamBrush))
+        {
+            BackMaterial = Glow(beamBrush)
+        });
+        _markerVisual.Children.Add(new ModelVisual3D { Content = beam });
 
-        // 値ピル（更新のたびに差し替える入れ物）
+        // 値ラベル（更新のたびに差し替える入れ物）
         _valueHolder = new ModelVisual3D();
         _markerVisual.Children.Add(_valueHolder);
 
         Scene3D.Children.Add(_markerVisual);
-
-        StartMarkerAnimations();
-    }
-
-    // オーブの脈動と光の柱の明滅をループ再生
-    void StartMarkerAnimations()
-    {
-        var pulse = new DoubleAnimation(0.86, 1.16, new System.Windows.Duration(TimeSpan.FromSeconds(1.3)))
-        {
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-        };
-        _orbScale!.BeginAnimation(ScaleTransform3D.ScaleXProperty, pulse);
-        _orbScale.BeginAnimation(ScaleTransform3D.ScaleYProperty, pulse);
-        _orbScale.BeginAnimation(ScaleTransform3D.ScaleZProperty, pulse);
-
-        var flicker = new DoubleAnimation(0.55, 1.0, new System.Windows.Duration(TimeSpan.FromSeconds(1.7)))
-        {
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-        };
-        _pillarBrush!.BeginAnimation(Brush.OpacityProperty, flicker);
     }
 
     void UpdateMarker(Length length)
     {
         if (_markerTranslate == null || _valueHolder == null) return;
 
-        // 現在地まで滑らかにスライド（発表映えする演出）
+        // 現在地バーは固定し、スケール映像側を斜め奥へ流す。
+        // ホイール掃引に追従できるよう、短め・出だしの速い EaseOut でキビキビ動かす。
         double targetZ = ZForMeters(length.Meters);
-        var glide = new DoubleAnimation(targetZ, new System.Windows.Duration(TimeSpan.FromSeconds(0.5)))
+        var duration = new System.Windows.Duration(TimeSpan.FromSeconds(0.22));
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var glideZ = new DoubleAnimation(-targetZ, duration)
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+            EasingFunction = easing
         };
-        _markerTranslate.BeginAnimation(TranslateTransform3D.OffsetZProperty, glide);
+        var glideX = new DoubleAnimation(-targetZ * DiagonalSlope, duration)
+        {
+            EasingFunction = easing
+        };
+        _worldTranslate?.BeginAnimation(TranslateTransform3D.OffsetZProperty, glideZ);
+        _worldTranslate?.BeginAnimation(TranslateTransform3D.OffsetXProperty, glideX);
 
-        // 現在値ピルを画像として焼き直してビルボードに載せる
+        // 現在値ラベルを画像として焼き直してビルボードに載せる（大きく・太く・1要素で力強く）
         var pill = GlyphImage.Text(
-            FormatNumber(length.Meters) + " m", 30, Hex("#FF05161A"), "Consolas",
-            bg: Hex("#FF35E0C8"), padX: 16, padY: 8, corner: 14);
+            FormatNumber(length.Meters) + " m", 44, Hex("#FF021014"), "Consolas",
+            bg: Hex("#FF35E0C8"), padX: 24, padY: 11, corner: 16);
         _valueHolder.Content = new GeometryModel3D(
-            BillboardMesh(pill, 0, 1.55, 0, 0.36),
+            BillboardMesh(pill, 0, 2.0, 0, 0.48),
             Glow(new ImageBrush(pill) { Stretch = Stretch.Fill }));
+    }
+
+    void UpdateFeaturedReference(Length length)
+    {
+        var nearest = NearestReference(length.Meters);
+        bool changed = double.IsNaN(_featuredMeters) || Math.Abs(nearest.Meters - _featuredMeters) > nearest.Meters * 0.0001;
+        _featuredMeters = nearest.Meters;
+
+        FeaturedImage.Source = LoadImage(nearest.Image);
+        FeaturedName.Text = nearest.Name;
+        FeaturedMeters.Text = FormatNumber(nearest.Meters) + " m";
+
+        if (!changed) return;
+
+        var duration = new System.Windows.Duration(TimeSpan.FromSeconds(0.28));
+        FeaturedPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 0.96, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        FeaturedPanelShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-28, 0, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
     }
 
     void Scene3D_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -493,6 +485,16 @@ public partial class LengthScaleView : UserControl
         var hit = VisualTreeHelper.HitTest(Scene3D, e.GetPosition(Scene3D));
         if (hit is RayMeshGeometry3DHitTestResult r && _hitMap.TryGetValue(r.ModelHit, out double meters))
             JumpTo(meters);
+    }
+
+    // ホイールでスケールを掃引（対数軸上を1ノッチ＝0.25桁ずつ移動）。上＝大きい方へ。
+    void ScalePanel_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!IsLoaded) return;
+        double step = e.Delta / 120.0 * 0.45;
+        // ScaleSlider.Value（＝現在の対数位置）を動かすと ValueChanged が入力欄と再計算を行う。
+        ScaleSlider.Value = Math.Clamp(ScaleSlider.Value + step, ScaleSlider.Minimum, ScaleSlider.Maximum);
+        e.Handled = true;
     }
 
     void JumpTo(double meters)
@@ -539,19 +541,13 @@ public partial class LengthScaleView : UserControl
         };
     }
 
-    // 縦方向グロー（支柱用：下=明るい→上=透明）
-    static Brush VerticalGlow(string bottomHex, string topHex, double fade)
-    {
-        var b = new LinearGradientBrush { StartPoint = new Point(0, 1), EndPoint = new Point(0, 0), Opacity = fade };
-        b.GradientStops.Add(new GradientStop(Col(bottomHex), 0));
-        b.GradientStops.Add(new GradientStop(Col(topHex), 1));
-        return b;
-    }
-
     GeometryModel3D AddModel(MeshGeometry3D mesh, Material material)
     {
         var model = new GeometryModel3D(mesh, material) { BackMaterial = material };
-        Scene3D.Children.Add(new ModelVisual3D { Content = model });
+        if (_worldVisual != null)
+            _worldVisual.Children.Add(new ModelVisual3D { Content = model });
+        else
+            Scene3D.Children.Add(new ModelVisual3D { Content = model });
         return model;
     }
 
@@ -616,6 +612,19 @@ public partial class LengthScaleView : UserControl
         return m;
     }
 
+    // 立てた四角形（ZY 平面、法線 ±X）。光の柱を十字に組むための直交面。
+    static MeshGeometry3D QuadZY(double cx, double y0, double y1, double halfW)
+    {
+        var m = new MeshGeometry3D();
+        m.Positions.Add(new Point3D(cx, y0, -halfW)); m.TextureCoordinates.Add(new Point(0, 1));
+        m.Positions.Add(new Point3D(cx, y0, halfW)); m.TextureCoordinates.Add(new Point(1, 1));
+        m.Positions.Add(new Point3D(cx, y1, halfW)); m.TextureCoordinates.Add(new Point(1, 0));
+        m.Positions.Add(new Point3D(cx, y1, -halfW)); m.TextureCoordinates.Add(new Point(0, 0));
+        m.TriangleIndices.Add(0); m.TriangleIndices.Add(1); m.TriangleIndices.Add(2);
+        m.TriangleIndices.Add(0); m.TriangleIndices.Add(2); m.TriangleIndices.Add(3);
+        return m;
+    }
+
     // カメラに正対する四角形（XY 平面、法線 +Z）。画像をテクスチャに貼る前提でアスペクト比を保つ。
     static MeshGeometry3D BillboardMesh(BitmapSource bmp, double cx, double cy, double cz, double height)
     {
@@ -635,32 +644,21 @@ public partial class LengthScaleView : UserControl
         return m;
     }
 
-    // UV 球（現在地マーカー用）
-    static MeshGeometry3D SphereMesh(double r, int stacks = 18, int slices = 28)
+    // Images/ 配下の実写画像を読み込む（凍結してキャッシュ）。
+    static readonly Dictionary<string, BitmapImage> _imageCache = new();
+    static BitmapImage LoadImage(string file)
     {
-        var m = new MeshGeometry3D();
-        for (int i = 0; i <= stacks; i++)
+        if (!_imageCache.TryGetValue(file, out var bmp))
         {
-            double phi = Math.PI * i / stacks;
-            double y = Math.Cos(phi) * r, rr = Math.Sin(phi) * r;
-            for (int j = 0; j <= slices; j++)
-            {
-                double th = 2 * Math.PI * j / slices;
-                double x = rr * Math.Cos(th), z = rr * Math.Sin(th);
-                m.Positions.Add(new Point3D(x, y, z));
-                var n = new Vector3D(x, y, z); n.Normalize();
-                m.Normals.Add(n);
-            }
+            bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri($"pack://application:,,,/Images/{file}");
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.EndInit();
+            bmp.Freeze();
+            _imageCache[file] = bmp;
         }
-        int cols = slices + 1;
-        for (int i = 0; i < stacks; i++)
-            for (int j = 0; j < slices; j++)
-            {
-                int a = i * cols + j, b = a + 1, c = a + cols, d = c + 1;
-                m.TriangleIndices.Add(a); m.TriangleIndices.Add(c); m.TriangleIndices.Add(b);
-                m.TriangleIndices.Add(b); m.TriangleIndices.Add(c); m.TriangleIndices.Add(d);
-            }
-        return m;
+        return bmp;
     }
 
     // ============================================================
@@ -669,15 +667,7 @@ public partial class LengthScaleView : UserControl
     string DescribeComparison(Length length)
     {
         double meters = length.Meters;
-
-        // 対数距離が最も近い基準物を探す
-        var nearest = References[0];
-        double best = double.MaxValue;
-        foreach (var r in References)
-        {
-            double d = Math.Abs(Math.Log10(meters) - Math.Log10(r.Meters));
-            if (d < best) { best = d; nearest = r; }
-        }
+        var nearest = NearestReference(meters);
 
         double ratio = meters / nearest.Meters;
         string howMany = ratio >= 1
@@ -691,6 +681,18 @@ public partial class LengthScaleView : UserControl
             : $"人の身長より低い（約 {FormatNumber(length / human)} 倍）";
 
         return $"{nearest.Emoji} {nearest.Name}（{FormatNumber(nearest.Meters)} m）{howMany}。 {vsHuman}。";
+    }
+
+    static (string Image, string Emoji, string Name, double Meters) NearestReference(double meters)
+    {
+        var nearest = References[0];
+        double best = double.MaxValue;
+        foreach (var r in References)
+        {
+            double d = Math.Abs(Math.Log10(meters) - Math.Log10(r.Meters));
+            if (d < best) { best = d; nearest = r; }
+        }
+        return nearest;
     }
 
     // ============================================================
